@@ -6,6 +6,9 @@ struct RuleEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State var rule: RoutingRule
     @State private var validation: String?
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable { case name, domain }
 
     private var isNew: Bool { !model.configuration.rules.contains(where: { $0.id == rule.id }) }
 
@@ -15,7 +18,9 @@ struct RuleEditorView: View {
                 .padding(.horizontal, SettingsStyle.rowInset)
 
             SettingsSection {
-                SettingsRow("Name") { field("Work GitHub", text: $rule.name) }
+                SettingsRow("Name") {
+                    field("Work GitHub", text: $rule.name).focused($focusedField, equals: .name)
+                }
                 RowSeparator()
                 SettingsRow("Enabled") { toggle($rule.enabled) }
                 RowSeparator()
@@ -38,6 +43,7 @@ struct RuleEditorView: View {
                 case .domain:
                     SettingsRow("Domain") {
                         field("Any domain", text: $rule.matcher.host)
+                            .focused($focusedField, equals: .domain)
                             .onSubmit(normalizeDomain)
                             .onChange(of: rule.matcher.host) { old, new in
                                 // A paste inserts several characters at once; typing adds one.
@@ -103,6 +109,13 @@ struct RuleEditorView: View {
         .padding(20)
         .frame(width: 520)
         .background(SettingsStyle.content)
+        .defaultFocus($focusedField, isNew ? .domain : .name)
+        .task {
+            guard isNew else { return }
+            // Let the sheet establish its first responder before requesting focus.
+            await Task.yield()
+            focusedField = .domain
+        }
     }
 
     private var matchFooter: String {
