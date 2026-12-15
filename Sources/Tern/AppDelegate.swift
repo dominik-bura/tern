@@ -136,7 +136,10 @@ import TernUpdateCore
             previous?.closeQuietly()
             return
         }
-        guard updatePromptWindow == nil else { return }
+        if let updatePromptWindow {
+            updatePromptWindow.present(activate: model.updater.promptWasRequestedByUser)
+            return
+        }
         let controller = UpdatePromptWindow(updater: model.updater, release: release) { [weak self] userInitiated in
             guard let self else { return }
             self.updatePromptWindow = nil
@@ -145,7 +148,7 @@ import TernUpdateCore
             }
         }
         updatePromptWindow = controller
-        controller.present()
+        controller.present(activate: model.updater.promptWasRequestedByUser)
     }
 
     private func observeUpdateActivity() {

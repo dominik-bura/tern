@@ -19,7 +19,11 @@ import SwiftUI
         panel.center()
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    func present() { window?.makeKeyAndOrderFront(nil) }
+    func present(activate: Bool) {
+        // Menu/settings clicks are explicit requests for attention. Passive prompts stay quiet.
+        if activate { NSApplication.shared.activate(ignoringOtherApps: true) }
+        window?.makeKeyAndOrderFront(nil)
+    }
     func closeQuietly() { suppressReminder = true; close() }
     func windowWillClose(_ notification: Notification) {
         window?.contentView = nil
@@ -118,11 +122,11 @@ struct UpdateSettingsRows: View {
         case .available(let release), .ready(let release):
             SettingsRow(updater.isReady ? "Tern \(release.version) is ready" : "Tern \(release.version) is available",
                         subtitle: updater.restartBlockedReason ?? updater.installationNotice) {
-                Button("Review Update…") { updater.requestUpdatePrompt() }
+                Button("Update…") { updater.requestUpdatePrompt() }
             }
         case .failed(let message):
             SettingsRow("Update Needs Attention", subtitle: message) {
-                Button(updater.availableRelease == nil ? "Check Again" : "Review Update…") {
+                Button(updater.availableRelease == nil ? "Check Again" : "Update…") {
                     updater.requestUpdatePrompt()
                 }
             }

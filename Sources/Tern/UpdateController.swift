@@ -7,6 +7,7 @@ import TernUpdateCore
     @Published private(set) var state: UpdateState
     @Published private(set) var availableRelease: UpdateRelease?
     @Published private(set) var presentedRelease: UpdateRelease?
+    private(set) var promptWasRequestedByUser = false
     @Published private(set) var installationNotice: String?
     @Published var automaticallyInstallsUpdates: Bool {
         didSet {
@@ -129,6 +130,12 @@ import TernUpdateCore
 
     func requestUpdatePrompt() {
         guard isConfigured, !isInstalling else { return }
+        if let presentedRelease {
+            // Re-publish even the same release so an existing panel is brought forward.
+            promptWasRequestedByUser = true
+            self.presentedRelease = presentedRelease
+            return
+        }
         pendingExplicitPrompt = true
         if availableRelease != nil { considerPrompt() }
         else { Task { await checkForUpdates(showPrompt: true) } }
@@ -136,11 +143,9 @@ import TernUpdateCore
 
     func considerPrompt(now: Date = Date()) {
         guard presentedRelease == nil, !isInstalling, !menuIsTracking, let release = availableRelease else { return }
-        if let reason = restartBlockedReason {
-            if pendingExplicitPrompt { installationNotice = reason; pendingExplicitPrompt = false }
-            return
-        }
         let explicit = pendingExplicitPrompt
+        // A requested prompt can explain a blocker; only the installation must wait.
+        guard explicit || restartBlockedReason == nil else { return }
         guard explicit || (!isDownloading && activityProvider().isInteracting
             && (!automaticallyInstallsUpdates || failureMessage != nil)
             && policy.shouldPresent(version: release.version, now: now)) else { return }
@@ -148,6 +153,7 @@ import TernUpdateCore
         policy.presented(release.version)
         persistPolicy()
         idleSince = nil
+        promptWasRequestedByUser = explicit
         presentedRelease = release
     }
 
@@ -166,6 +172,7 @@ import TernUpdateCore
         manuallyApprovedVersion = nil
         pendingExplicitPrompt = false
         idleSince = nil
+        promptWasRequestedByUser = false
         presentedRelease = nil
     }
     private func persistPolicy() {

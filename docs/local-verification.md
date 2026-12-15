@@ -93,3 +93,12 @@ Profile delivery uses a fixed serialized AppleScript with data-only arguments an
 Validation: the optimized development app builds and passes bundle verification. The final fixed script compiles against the installed Ardia dictionary without executing it. The regression run passed 60 app tests and 3 update-core tests; 3 opt-in updater replacement rehearsals were skipped because no production fixture was supplied. New coverage checks Ardia file parsing/order, stable IDs, malformed/private entries, persisted rules, parameter-safe adapter dispatch, retry identity, renamed profiles, and failure propagation. The final native script and bundle build were checked after the script's blank-tab verification step was added.
 
 Live UI inspection and actual Ardia URL delivery/Automation consent were not exercised in this session. Native desktop control is unavailable in the current tool session. The development bundle was refreshed locally; release validation does not imply live Ardia delivery has been verified.
+
+
+## Explicit update actions bring the prompt forward — December 15
+
+A menu/settings action previously reused the passive presentation path, which never activated Tern. Once a prompt was considered presented, another click returned without raising the existing panel. This matches the reported dialog opening behind other windows.
+
+Explicit update requests now mark the presentation as user requested and re-publish an existing release to raise its current panel. The window activates Tern only for that explicit request; passive discovery and background relaunch retain their existing quiet behavior. The Settings button is now labelled Update… rather than Review Update…. A requested prompt can also explain pending work while Update & Relaunch remains disabled; restart guards are unchanged.
+
+The regression suite passed 63 app tests and 3 update-core tests, with 3 opt-in updater replacement rehearsals skipped. New tests cover repeated explicit clicks on an existing passive prompt, requests made while a menu is tracking, passive prompts remaining quiet, and explicit prompts showing blocked installation without downloading or installing. Live foreground behavior has not been rechecked because native desktop control is unavailable in this session.

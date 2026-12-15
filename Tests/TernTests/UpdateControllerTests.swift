@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 import TernUpdateCore
 @testable import Tern
 
@@ -79,6 +80,55 @@ private actor DownloadGate {
 }
 
 @MainActor final class UpdateControllerTests: XCTestCase {
+    func testExplicitRequestBringsAnExistingPassivePromptForward() async {
+        let f = UpdateFixture(); defer { f.reset() }
+        f.context.activity.isInteracting = true
+        await f.model.checkForUpdates()
+        XCTAssertEqual(f.model.presentedRelease, f.release)
+        XCTAssertFalse(f.model.promptWasRequestedByUser)
+        var repeatPresentations = 0
+        let observation = f.model.$presentedRelease.dropFirst().sink { release in
+            if release != nil { repeatPresentations += 1 }
+        }
+        defer { observation.cancel() }
+        f.model.requestUpdatePrompt()
+        f.model.requestUpdatePrompt()
+        XCTAssertTrue(f.model.promptWasRequestedByUser)
+        XCTAssertEqual(repeatPresentations, 2, "Every explicit click must raise an already-open panel")
+        let checks = await f.feed.calls
+        XCTAssertEqual(checks, 1)
+        f.model.remindTomorrow(f.release)
+        XCTAssertNil(f.model.presentedRelease)
+        XCTAssertFalse(f.model.promptWasRequestedByUser)
+    }
+
+    func testMenuRequestPresentsExplicitlyAfterTrackingEnds() async {
+        let f = UpdateFixture(); defer { f.reset() }
+        await f.model.checkForUpdates()
+        f.model.setMenuTracking(true)
+        f.model.requestUpdatePrompt()
+        XCTAssertNil(f.model.presentedRelease)
+        f.model.setMenuTracking(false)
+        await f.wait { f.model.presentedRelease == f.release }
+        XCTAssertTrue(f.model.promptWasRequestedByUser)
+    }
+
+    func testExplicitPromptExplainsBlockedRestartWithoutInstalling() async {
+        let f = UpdateFixture(); defer { f.reset() }
+        f.context.activity = UpdateActivity(isEditingRules: true, isInteracting: true)
+        await f.model.checkForUpdates()
+        XCTAssertNil(f.model.presentedRelease, "Passive prompts wait until editing is finished")
+        f.model.requestUpdatePrompt()
+        XCTAssertEqual(f.model.presentedRelease, f.release)
+        XCTAssertTrue(f.model.promptWasRequestedByUser)
+        XCTAssertNotNil(f.model.restartBlockedReason)
+        XCTAssertFalse(f.model.canInstall)
+        f.model.installUpdate(f.release)
+        let downloads = await f.gate.calls
+        XCTAssertEqual(downloads, 0)
+        XCTAssertTrue(f.context.installs.isEmpty)
+    }
+
     func testAutomaticUpdatesAreOffByDefaultAndPreferencePersists() async {
         let f = UpdateFixture(); defer { f.reset() }
         XCTAssertFalse(f.model.automaticallyInstallsUpdates)
