@@ -9,6 +9,7 @@ struct InstalledBrowser: Identifiable, Hashable {
 enum BrowserRegistry {
     /// Browsers whose profiles Tern can discover and target.
     static let diaID = "company.thebrowser.dia"
+    static let ardiaID = "com.ardia.browser"
     static func isTern(_ id: String) -> Bool {
         ["com.dominikbura.tern", "com.dominikbura.tern.dev"].contains(id)
     }

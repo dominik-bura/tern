@@ -41,7 +41,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Tern controls Dia to open links in the profile you choose and switch profiles in your current window.</string>
+	<string>Tern controls Dia and Ardia to open links in the profile you choose.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

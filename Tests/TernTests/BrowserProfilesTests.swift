@@ -2,6 +2,37 @@ import XCTest
 @testable import Tern
 
 final class BrowserProfilesTests: XCTestCase {
+    func testArdiaProfilesUseStableIDsAndDisplayOrder() throws {
+        let session = #"""
+        {"profileOrder":["p-work", "default", "p-work", "deleted"], "profiles": {
+          "default":{"id":"default", "name":"Personal"},
+          "p-work":{"id":"p-work", "name":"Renamed Work"},
+          "p-extra":{"id":"p-extra", "name":"Unordered"},
+          "incognito:w-1@default":{"id":"incognito:w-1@default", "name":"Private"},
+          "../escape":{"id":"../escape", "name":"Invalid"},
+          "mismatched":{"id":"other", "name":"Invalid"},
+          "blank":{"id":"blank", "name":"  "}
+        }, "tabs":{"not-profile-metadata":{"url":"https://example.com/private"}}}
+        """#
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("session.json")
+        try Data(session.utf8).write(to: file)
+        let profiles = try BrowserProfiles.parse(file: file, browserID: BrowserRegistry.ardiaID)
+        XCTAssertEqual(profiles.map(\.directory), ["p-work", "default", "p-extra"])
+        XCTAssertEqual(profiles.map(\.name), ["Renamed Work", "Personal", "Unordered"])
+        XCTAssertEqual(BrowserProfiles.parse(ardiaSession: Data("broken".utf8)), [])
+        XCTAssertEqual(BrowserProfiles.family(of: BrowserRegistry.ardiaID), .ardia)
+        XCTAssertEqual(BrowserProfiles.listFileName(for: BrowserRegistry.ardiaID), "session.json")
+        XCTAssertEqual(BrowserProfiles.dataDirectory(for: BrowserRegistry.ardiaID)?.lastPathComponent, "com.ardia.browser")
+        XCTAssertTrue(BrowserProfiles.supportsProfileDestinations(BrowserRegistry.ardiaID))
+        XCTAssertFalse(BrowserProfiles.supportsLaunchArguments(BrowserRegistry.ardiaID))
+        let destination = BrowserDestination.profile(.init(browserID: BrowserRegistry.ardiaID, directory: "p-work", name: "Work"))
+        let config = RoutingConfiguration(rules: [.init(name: "Work", matcher: .init(host: "example.com"), destination: destination)])
+        XCTAssertEqual(try RuleStore.decode(RuleStore.encode(config)), config)
+    }
+
     func testParsesNamesOrderColorsAndPictures() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

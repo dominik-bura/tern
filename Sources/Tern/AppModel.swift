@@ -374,7 +374,7 @@ import Combine
 
     /// Whether Tern can list and target profiles of this browser.
     func supportsProfiles(_ browser: InstalledBrowser) -> Bool {
-        browser.id == BrowserRegistry.diaID || BrowserProfiles.supportsLaunchArguments(browser.id)
+        browser.id == BrowserRegistry.diaID || BrowserProfiles.supportsProfileDestinations(browser.id)
     }
 
     /// The profiles of a browser as routing destinations (empty for browsers without profile support).
@@ -386,7 +386,7 @@ import Combine
                 return ProfileItem(destination: .dia(profile), name: profile.name, color: match?.color, pictureURL: match?.pictureURL, canSwitch: true)
             }
         }
-        guard BrowserProfiles.supportsLaunchArguments(browser.id) else { return [] }
+        guard BrowserProfiles.supportsProfileDestinations(browser.id) else { return [] }
         return (browserProfiles[browser.id] ?? []).map { info in
             ProfileItem(destination: .profile(ProfileReference(browserID: browser.id, directory: info.directory, name: info.name)),
                         name: info.name, color: info.color, pictureURL: info.pictureURL, canSwitch: false)

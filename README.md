@@ -21,7 +21,7 @@ Tern is a small macOS menu-bar app that becomes your default browser and sends e
 
 ## Highlights
 
-- **Rules for any browser and profile.** Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia, Firefox, Zen, Safari, and more. Open a link in a specific profile wherever the browser supports it.
+- **Rules for any browser and profile.** Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia, Ardia, Firefox, Zen, Safari, and more. Open a link in a specific profile wherever the browser supports it.
 - **Flexible matching.** By domain and path, wildcard (`*.atlassian.net`), or regular expression. Optionally only for links clicked in certain apps, such as Slack, Teams, or Mail.
 - **Cleaner links.** Matches the real destination behind Outlook Safe Links, Google, Slack, Facebook, LinkedIn, and Proofpoint redirects, and removes tracking parameters. Resolving short links like t.co and bit.ly is available as an opt-in.
 - **Organized rules.** Groups, drag to reorder, enable or disable a whole group, and per-rule usage counts.
@@ -60,6 +60,7 @@ When a rule or the fallback is set to **Ask Every Time**, a picker appears: arro
 | Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Thorium, Comet, Helium (including Beta/Dev/Canary channels) | Yes | `--profile-directory` |
 | Firefox, Firefox Developer Edition, Nightly, Zen | Yes | `-P <profile>` |
 | Dia | Yes | Creates the tab in the profile; can also switch the current window's profile |
+| Ardia | Yes | Native Apple Events, targeting the profile's stable ID |
 | Safari, Arc, Orion, and any other browser | Browser only | These browsers offer no way to open a link in a chosen profile |
 
 Profile lists are read from each browser's own files without launching it. Chrome, Edge, and Firefox keep these files private on recent macOS. Tern then shows the profile folders it can detect and asks you to select the list file once (**Show Profile Names → Select File…**). That grants access to that one file, and Tern remembers the names.
@@ -82,6 +83,8 @@ Rules start empty: Tern never guesses which account a shared service like GitHub
 Tern only sees links that macOS hands to the default browser, such as links clicked in other apps. Links clicked inside a browser stay there. Universal Links, sign-in windows, and apps that pick a browser themselves may bypass Tern. Quitting Tern doesn't change your default browser; macOS relaunches Tern for the next link.
 
 Dia: profile names are matched exactly in the frontmost Dia window at delivery time; missing or duplicate names fail visibly instead of opening in the wrong account. If Dia has no window, Tern asks you to open one. A failed delivery stays queued until retried, redirected, or cancelled. Tern never changes Dia's settings.
+
+Ardia: profile names are discovered locally from its session file, and rules keep the profile's stable ID so a rename does not change the destination. Delivery uses Ardia's native scripting interface, rather than Chromium's profile arguments. Allow Tern to control Ardia when macOS asks for Automation permission. Keep a normal Ardia window open; missing profiles, unavailable windows, and denied permission leave the link queued for retry. Tern does not change Ardia's default profile or link rules.
 
 ## Privacy
 

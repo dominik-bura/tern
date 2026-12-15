@@ -2,6 +2,7 @@ import AppKit
 
 /// A browser profile. For Chromium browsers `directory` is the profile folder (e.g. "Profile 1");
 /// for Firefox browsers it is the profile's path from profiles.ini and `name` is passed to `-P`.
+/// For Ardia it holds the stable profile ID, independent of the display name.
 struct ProfileReference: Codable, Equatable, Hashable, Sendable {
     var browserID: String
     var directory: String
@@ -31,7 +32,7 @@ struct ProfileItem: Identifiable, Hashable {
 
 /// Reads profile lists from browsers' own files. Discovery never launches or scripts a browser.
 enum BrowserProfiles {
-    enum Family: Equatable { case chromium, firefox }
+    enum Family: Equatable { case chromium, firefox, ardia }
 
     struct Support { let path: String; let family: Family }
 
@@ -67,6 +68,7 @@ enum BrowserProfiles {
         ]
         for (id, path) in chromium { map[id] = Support(path: path, family: .chromium) }
         for (id, path) in firefox { map[id] = Support(path: path, family: .firefox) }
+        map[BrowserRegistry.ardiaID] = Support(path: "com.ardia.browser", family: .ardia)
         return map
     }()
 
@@ -74,7 +76,11 @@ enum BrowserProfiles {
 
     /// Browsers Tern opens in a profile via launch arguments. Dia uses AppleScript instead.
     static func supportsLaunchArguments(_ browserID: String) -> Bool {
-        browserID != BrowserRegistry.diaID && supported[browserID] != nil
+        browserID != BrowserRegistry.diaID && family(of: browserID) != .ardia && supported[browserID] != nil
+    }
+
+    static func supportsProfileDestinations(_ browserID: String) -> Bool {
+        supportsLaunchArguments(browserID) || family(of: browserID) == .ardia
     }
 
     static func dataDirectory(for browserID: String) -> URL? {
@@ -85,7 +91,11 @@ enum BrowserProfiles {
 
     /// The file that lists the profiles: "Local State" or "profiles.ini".
     static func listFileName(for browserID: String) -> String {
-        family(of: browserID) == .firefox ? "profiles.ini" : "Local State"
+        switch family(of: browserID) {
+        case .firefox: return "profiles.ini"
+        case .ardia: return "session.json"
+        default: return "Local State"
+        }
     }
 
     enum Discovery: Equatable {
@@ -112,6 +122,7 @@ enum BrowserProfiles {
         let folder = file.deletingLastPathComponent()
         switch family(of: browserID) {
         case .firefox: return parse(profilesINI: String(decoding: data, as: UTF8.self))
+        case .ardia: return parse(ardiaSession: data)
         default: return parse(localState: data, userData: folder)
         }
     }
@@ -131,10 +142,33 @@ enum BrowserProfiles {
 
     /// True only when the profile folder is known to be missing. Private folders count as present.
     static func profileIsMissing(browserID: String, directory: String) -> Bool {
+        // Ardia validates the live profile ID through Apple Events, not a folder check.
+        if family(of: browserID) == .ardia { return false }
         guard let dataDirectory = dataDirectory(for: browserID) else { return true }
         if directory.hasPrefix("/") { return false }
         var info = stat()
         return stat(dataDirectory.appendingPathComponent(directory).path, &info) != 0 && errno == ENOENT
+    }
+
+    /// Ardia owns its profiles outside Chromium. Read metadata only; never cache session content.
+    static func parse(ardiaSession data: Data) -> [BrowserProfileInfo] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let profiles = root["profiles"] as? [String: [String: Any]] else { return [] }
+        var seen = Set<String>()
+        let order = (root["profileOrder"] as? [String] ?? []) + profiles.keys.sorted()
+        return order.compactMap { id in
+            guard seen.insert(id).inserted, isValidArdiaID(id), let profile = profiles[id],
+                  profile["id"] as? String == id,
+                  let name = (profile["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !name.isEmpty else { return nil }
+            return BrowserProfileInfo(directory: id, name: name)
+        }
+    }
+
+    static func isValidArdiaID(_ id: String) -> Bool {
+        !id.isEmpty && !id.hasPrefix("-") && id.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
+        }
     }
 
     /// Parses `profile.info_cache` in the browser's display order.
@@ -200,9 +234,10 @@ enum BrowserProfiles {
     }
 
     static func isValid(_ profile: ProfileReference) -> Bool {
-        guard supportsLaunchArguments(profile.browserID), !profile.name.isEmpty else { return false }
+        guard supportsProfileDestinations(profile.browserID), !profile.name.isEmpty else { return false }
         switch family(of: profile.browserID) {
         case .firefox: return isValidFirefoxName(profile.name)
+        case .ardia: return isValidArdiaID(profile.directory)
         default: return isValidDirectory(profile.directory)
         }
     }
@@ -211,6 +246,7 @@ enum BrowserProfiles {
     static func launchArguments(for profile: ProfileReference, url: URL) -> [String] {
         switch family(of: profile.browserID) {
         case .firefox: return ["-P", profile.name, "-new-tab", url.absoluteString]
+        case .ardia: return [] // Ardia requires its native scripting interface, not Chromium switches.
         default: return ["--profile-directory=\(profile.directory)", url.absoluteString]
         }
     }

@@ -80,3 +80,16 @@ Verified locally:
 - Local production ZIP/DMG and SHA-256 sidecars were refreshed. These remain unpublished ad-hoc artifacts at version 0.1.1.
 
 The actual native prompt was compiled into an isolated preview host with fake downloads and no replacement capability, but desktop automation timed out opening it. Its visual layout and live focus behavior are therefore not claimed as verified. No real GitHub self-update, installed-app replacement, or live background restart was performed; the replacement tests operate only on disposable copies with an injected launcher. The development app's relaunch and UI inspection could not be completed through the timed-out desktop session.
+
+
+## Ardia profile destinations — December 15
+
+Added support for `com.ardia.browser`, verified against the installed Ardia 0.2.52-nightly.3 bundle and scripting dictionary, and the [upstream scripting implementation](https://github.com/ardia-browser/ardia/blob/main/crates/ardia-app/src/scripting/mac.rs). Ardia exposes its own profiles through Apple Events; Chromium's `--profile-directory` does not select these UI profiles.
+
+Tern discovers profile metadata from `~/Library/Application Support/com.ardia.browser/session.json`, preserving display order and storing each stable profile ID in the existing profile reference. The parser keeps only profile metadata, excluding private profiles and malformed entries; it does not retain session tabs or URLs. Both browser-level destinations and profile destinations are available through the existing browser list, rule editor, and picker. A profile rename does not change the routing ID. No user configuration was modified.
+
+Profile delivery uses a fixed serialized AppleScript with data-only arguments and the existing request ID. It resolves the live profile by ID, selects it, creates a blank tab, verifies the tab is exposed by that profile, and then assigns the target URL. A receipt permits retries to focus the created tab without creating another; uncertain deliveries remain an explicit error. Missing profiles, no normal window, and Automation failures propagate to the existing pending-link queue, without fallback to another account. Ardia's default profile and link rules are not changed. The Automation purpose string now mentions Ardia alongside Dia.
+
+Validation: the optimized development app builds and passes bundle verification. The final fixed script compiles against the installed Ardia dictionary without executing it. The regression run passed 60 app tests and 3 update-core tests; 3 opt-in updater replacement rehearsals were skipped because no production fixture was supplied. New coverage checks Ardia file parsing/order, stable IDs, malformed/private entries, persisted rules, parameter-safe adapter dispatch, retry identity, renamed profiles, and failure propagation. The final native script and bundle build were checked after the script's blank-tab verification step was added.
+
+Live UI inspection and actual Ardia URL delivery/Automation consent were not exercised in this session. Native desktop control is unavailable in the current tool session. The development bundle was refreshed locally; release validation does not imply live Ardia delivery has been verified.

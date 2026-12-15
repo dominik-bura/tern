@@ -8,7 +8,7 @@ enum BrowserDestination: Codable, Equatable, Hashable, Sendable {
     case ask
     case browser(String)
     case dia(DiaProfileReference)
-    /// A profile of a Chromium browser (Chrome, Edge, Brave, …) or a Firefox browser (Firefox, Zen).
+    /// A profile of a Chromium browser, Firefox browser, or Ardia (using a stable profile ID).
     case profile(ProfileReference)
 
     var label: String {

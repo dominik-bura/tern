@@ -6,7 +6,8 @@ import AppKit
 
 @MainActor final class BrowserOpener: DestinationOpening {
     let dia: DiaService
-    init(dia: DiaService) { self.dia = dia }
+    private let ardia: ArdiaService
+    init(dia: DiaService, ardia: ArdiaService? = nil) { self.dia = dia; self.ardia = ardia ?? ArdiaService() }
     func open(_ request: IncomingURLRequest, in destination: BrowserDestination) async throws {
         guard IncomingURLRequest.isSupported(request.url) else { throw TernError.message("Tern routes HTTP and HTTPS links only.") }
         try destination.validate()
@@ -14,6 +15,10 @@ import AppKit
         case .ask: throw TernError.message("Choose a destination.")
         case .dia(let profile): try await dia.open(request, profile: profile)
         case .profile(let profile):
+            if profile.browserID == BrowserRegistry.ardiaID {
+                try await ardia.open(request, profile: profile)
+                return
+            }
             guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: profile.browserID),
                   BrowserProfiles.dataDirectory(for: profile.browserID) != nil else {
                 throw TernError.message("This browser is no longer installed. Choose another destination.")
