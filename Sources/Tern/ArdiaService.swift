@@ -5,7 +5,20 @@ import Carbon
 /// through the native scripting interface, without changing its default-profile setting.
 @MainActor final class ArdiaService {
     private let client: AppleEventClient
-    init(client: AppleEventClient = ArdiaAppleEventClient()) { self.client = client }
+    private let activateApplication: @MainActor () throws -> Void
+
+    init(client: AppleEventClient = ArdiaAppleEventClient(),
+         activateApplication: (@MainActor () throws -> Void)? = nil) {
+        self.client = client
+        self.activateApplication = activateApplication ?? {
+            // Injected clients stay isolated from the real browser in tests.
+            guard client is ArdiaAppleEventClient else { return }
+            guard let application = NSRunningApplication.runningApplications(withBundleIdentifier: BrowserRegistry.ardiaID).first,
+                  application.activate() else {
+                throw TernError.message("Ardia opened the link but could not come to the front. Retry to focus the existing tab, or switch to Ardia.")
+            }
+        }
+    }
 
     func open(_ request: IncomingURLRequest, profile: ProfileReference) async throws {
         guard profile.browserID == BrowserRegistry.ardiaID, BrowserProfiles.isValid(profile),
@@ -21,6 +34,9 @@ import Carbon
             }
         }
         _ = try await client.perform(["open", profile.directory, request.id.uuidString, request.url.absoluteString])
+        // Ardia's tab focus can stay inside the background app. Activate only after
+        // delivery succeeds; retry receipts still identify the original tab if this fails.
+        try activateApplication()
     }
 }
 

@@ -102,3 +102,12 @@ A menu/settings action previously reused the passive presentation path, which ne
 Explicit update requests now mark the presentation as user requested and re-publish an existing release to raise its current panel. The window activates Tern only for that explicit request; passive discovery and background relaunch retain their existing quiet behavior. The Settings button is now labelled Update… rather than Review Update…. A requested prompt can also explain pending work while Update & Relaunch remains disabled; restart guards are unchanged.
 
 The regression suite passed 63 app tests and 3 update-core tests, with 3 opt-in updater replacement rehearsals skipped. New tests cover repeated explicit clicks on an existing passive prompt, requests made while a menu is tracking, passive prompts remaining quiet, and explicit prompts showing blocked installation without downloading or installing. Live foreground behavior has not been rechecked because native desktop control is unavailable in this session.
+
+
+## Ardia foreground activation
+
+Ardia profile delivery selected/focused the tab through Apple Events but did not explicitly activate an already-running Ardia application. Its upstream tab-focus implementation updates the selected tab and conditionally focuses an internal browser window, which can leave the browser behind another application.
+
+Tern now calls the native running-application activation API after successful profile delivery, including receipt-based retries. It does not activate Ardia after invalid destinations or failed automation. If macOS rejects activation, Tern keeps the link pending with a fixed explanation; a retry uses the original request ID and existing tab receipt rather than creating another delivery. Browser discovery and update background relaunch do not use this activation path.
+
+Validation: 65 app tests and 3 update-core tests passed; the 3 opt-in updater replacement rehearsals were skipped. New coverage holds profile delivery open to prove activation waits for completion, checks activation on retries, verifies failures do not activate the browser, and exercises an activation failure through the routing queue followed by a successful retry with unchanged request data. Native desktop control is unavailable in this session, so actual foreground/Spaces/minimized-window behavior has not been live verified.
